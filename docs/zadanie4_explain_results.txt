@@ -1,0 +1,156 @@
+SET
+ALTER TABLE
+ALTER TABLE
+ALTER TABLE
+DO
+ALTER TABLE
+ALTER TABLE
+ALTER TABLE
+ANALYZE
+ books  | copies | readers | loans  
+--------+--------+---------+--------
+ 120010 | 240012 |   20006 | 400021
+(1 row)
+
+ warmup_books 
+--------------
+          325
+(1 row)
+
+ warmup_never 
+--------------
+        38854
+(1 row)
+
+                                              QUERY PLAN                                               
+-------------------------------------------------------------------------------------------------------
+ Seq Scan on books  (cost=0.00..3055.12 rows=12 width=47) (actual time=0.952..86.920 rows=325 loops=1)
+   Filter: (title ~~* '%лунного маяка%'::text)
+   Rows Removed by Filter: 119685
+   Buffers: shared hit=1555
+ Planning Time: 0.193 ms
+ Execution Time: 86.963 ms
+(6 rows)
+
+                                                                      QUERY PLAN                                                                      
+------------------------------------------------------------------------------------------------------------------------------------------------------
+ Gather  (cost=9321.00..19684.39 rows=15542 width=47) (actual time=239.633..258.732 rows=38854 loops=1)
+   Workers Planned: 1
+   Workers Launched: 1
+   Buffers: shared hit=6574
+   ->  Parallel Hash Right Anti Join  (cost=8321.00..17130.19 rows=9142 width=47) (actual time=237.330..243.120 rows=19427 loops=2)
+         Hash Cond: (c.book_id = b.book_id)
+         Buffers: shared hit=6574
+         ->  Parallel Hash Join  (cost=5177.64..11090.39 rows=235306 width=4) (actual time=37.842..143.469 rows=200010 loops=2)
+               Hash Cond: (l.copy_id = c.copy_id)
+               Buffers: shared hit=4943
+               ->  Parallel Seq Scan on loans l  (cost=0.00..5295.06 rows=235306 width=4) (actual time=0.006..16.916 rows=200010 loops=2)
+                     Buffers: shared hit=2942
+               ->  Parallel Hash  (cost=3412.84..3412.84 rows=141184 width=8) (actual time=37.432..37.434 rows=120006 loops=2)
+                     Buckets: 262144  Batches: 1  Memory Usage: 11456kB
+                     Buffers: shared hit=2001
+                     ->  Parallel Seq Scan on book_copies c  (cost=0.00..3412.84 rows=141184 width=8) (actual time=0.009..11.505 rows=120006 loops=2)
+                           Buffers: shared hit=2001
+         ->  Parallel Hash  (cost=2260.94..2260.94 rows=70594 width=47) (actual time=21.228..21.229 rows=60005 loops=2)
+               Buckets: 131072  Batches: 1  Memory Usage: 10816kB
+               Buffers: shared hit=1555
+               ->  Parallel Seq Scan on books b  (cost=0.00..2260.94 rows=70594 width=47) (actual time=0.008..6.703 rows=60005 loops=2)
+                     Buffers: shared hit=1555
+ Planning:
+   Buffers: shared hit=26
+ Planning Time: 0.340 ms
+ Execution Time: 260.540 ms
+(26 rows)
+
+SELECT 325
+SELECT 38854
+CREATE EXTENSION
+DO
+CREATE INDEX
+ALTER TABLE
+CREATE INDEX
+CREATE VIEW
+SELECT 120010
+CREATE INDEX
+CREATE INDEX
+ANALYZE
+ANALYZE
+DO
+ warmup_trgm 
+-------------
+         325
+(1 row)
+
+ warmup_fts 
+------------
+        325
+(1 row)
+
+ warmup_mv 
+-----------
+     38854
+(1 row)
+
+                                                            QUERY PLAN                                                            
+----------------------------------------------------------------------------------------------------------------------------------
+ Bitmap Heap Scan on books  (cost=155.96..201.58 rows=12 width=47) (actual time=2.527..3.098 rows=325 loops=1)
+   Recheck Cond: (title ~~* '%лунного маяка%'::text)
+   Heap Blocks: exact=307
+   Buffers: shared hit=442
+   ->  Bitmap Index Scan on idx_books_title_trgm  (cost=0.00..155.96 rows=12 width=0) (actual time=2.492..2.492 rows=325 loops=1)
+         Index Cond: (title ~~* '%лунного маяка%'::text)
+         Buffers: shared hit=135
+ Planning:
+   Buffers: shared hit=6
+ Planning Time: 0.175 ms
+ Execution Time: 3.123 ms
+(11 rows)
+
+                                                           QUERY PLAN                                                            
+---------------------------------------------------------------------------------------------------------------------------------
+ Bitmap Heap Scan on books  (cost=31.08..901.87 rows=311 width=47) (actual time=0.402..0.667 rows=325 loops=1)
+   Recheck Cond: (title_tsv @@ '''лун'' & ''маяк'''::tsquery)
+   Heap Blocks: exact=307
+   Buffers: shared hit=317
+   ->  Bitmap Index Scan on idx_books_title_fts  (cost=0.00..31.01 rows=311 width=0) (actual time=0.377..0.377 rows=325 loops=1)
+         Index Cond: (title_tsv @@ '''лун'' & ''маяк'''::tsquery)
+         Buffers: shared hit=10
+ Planning:
+   Buffers: shared hit=1
+ Planning Time: 0.071 ms
+ Execution Time: 0.685 ms
+(11 rows)
+
+                                                                             QUERY PLAN                                                                             
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Hash Join  (cost=1792.18..5739.32 rows=38687 width=47) (actual time=10.700..38.959 rows=38854 loops=1)
+   Hash Cond: (b.book_id = s.book_id)
+   Buffers: shared hit=3383
+   ->  Seq Scan on books b  (cost=0.00..3632.10 rows=120010 width=47) (actual time=0.003..10.347 rows=120010 loops=1)
+         Buffers: shared hit=2432
+   ->  Hash  (cost=1308.59..1308.59 rows=38687 width=4) (actual time=10.625..10.627 rows=38854 loops=1)
+         Buckets: 65536  Batches: 1  Memory Usage: 1878kB
+         Buffers: shared hit=951
+         ->  Index Only Scan using idx_mv_book_never on mv_book_loan_stats s  (cost=0.29..1308.59 rows=38687 width=4) (actual time=0.009..6.382 rows=38854 loops=1)
+               Heap Fetches: 38854
+               Buffers: shared hit=951
+ Planning:
+   Buffers: shared hit=11 read=5
+ Planning Time: 0.179 ms
+ Execution Time: 40.184 ms
+(15 rows)
+
+psql:variant2_zadanie4.sql:273: NOTICE:  OK: после миграции результаты совпадают с эталоном «до» (поиск: 325 строк, никогда не выдавались: 38854 книг)
+DO
+REFRESH MATERIALIZED VIEW
+      index_name      |  size   
+----------------------+---------
+ idx_books_title_trgm | 7968 kB
+ uq_books_isbn        | 3720 kB
+ pk_books             | 2656 kB
+ idx_books_title_fts  | 1432 kB
+ idx_books_title      | 1360 kB
+ idx_books_publisher  | 848 kB
+ idx_books_genre      | 832 kB
+(7 rows)
+

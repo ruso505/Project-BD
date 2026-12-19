@@ -1,0 +1,183 @@
+@startuml erd_library
+' ER-диаграмма схемы library (variant2_zadanie2.sql). 14 таблиц.
+' Как открыть: https://www.plantuml.com/plantuml (вставить текст) или плагин PlantUML в VS Code / IntelliJ.
+' Обозначения: * — NOT NULL, <<PK>> — первичный ключ, <<FK>> — внешний ключ, <<UQ>> — уникальный.
+hide circle
+skinparam linetype ortho
+skinparam shadowing false
+skinparam entity {
+  BackgroundColor #FDFDFD
+  BorderColor #444444
+}
+
+title Библиотека: схема library (PostgreSQL)
+
+' ---------- каталог ----------
+entity publishers {
+  * publisher_id : integer <<PK>>
+  --
+  * name : text <<UQ>>
+  city : text
+}
+
+entity genres {
+  * genre_id : integer <<PK>>
+  --
+  * name : text <<UQ>>
+}
+
+entity authors {
+  * author_id : integer <<PK>>
+  --
+  * full_name : text
+  birth_year : smallint
+}
+
+entity books {
+  * book_id : integer <<PK>>
+  --
+  * title : text
+  publication_year : smallint
+  * publisher_id : integer <<FK>>
+  * genre_id : integer <<FK>>
+  isbn : text <<UQ>>
+}
+
+entity book_authors {
+  * book_id : integer <<PK,FK>>
+  * author_id : integer <<PK,FK>>
+  --
+  * author_order : smallint
+}
+
+entity book_copies {
+  * copy_id : integer <<PK>>
+  --
+  * book_id : integer <<FK>>
+  * inventory_no : text <<UQ>>
+  * status : text
+  * acquired_on : date
+  shelf_code : text
+}
+
+' ---------- люди ----------
+entity readers {
+  * reader_id : integer <<PK>>
+  --
+  * library_card_no : text <<UQ>>
+  * last_name : text
+  * first_name : text
+  middle_name : text
+  birth_date : date
+  phone : text
+  email : text  ' ПДн, скрыто от роли lib_librarian
+  address : text  ' ПДн, скрыто от роли lib_librarian
+  * registered_on : date
+  * is_active : boolean
+}
+
+entity librarians {
+  * librarian_id : integer <<PK>>
+  --
+  * full_name : text
+  * hired_on : date
+  * is_active : boolean
+}
+
+' ---------- выдачи, возвраты, штрафы ----------
+entity loans {
+  * loan_id : bigint <<PK>>
+  --
+  * copy_id : integer <<FK>>
+  * reader_id : integer <<FK>>
+  * librarian_id : integer <<FK>>
+  * loaned_on : date
+  * due_on : date
+}
+
+entity loan_returns {
+  * return_id : bigint <<PK>>
+  --
+  * loan_id : bigint <<FK,UQ>>
+  * librarian_id : integer <<FK>>
+  * returned_on : date
+  * condition : text
+  note : text
+}
+
+entity fine_tariffs {
+  * tariff_id : integer <<PK>>
+  --
+  * name : text
+  * per_day_amount : numeric(8,2)
+  * grace_days : smallint
+  max_amount : numeric(10,2)
+  * valid_from : date
+  valid_to : date
+}
+
+entity fines {
+  * fine_id : bigint <<PK>>
+  --
+  * loan_id : bigint <<FK,UQ>>
+  * tariff_id : integer <<FK>>
+  * overdue_days : integer
+  * amount : numeric(10,2)
+  * status : text
+  * created_at : timestamptz
+  paid_at : timestamptz
+}
+
+' ---------- брони и история экземпляра ----------
+entity reservations {
+  * reservation_id : bigint <<PK>>
+  --
+  * reader_id : integer <<FK>>
+  * book_id : integer <<FK>>
+  * reserved_at : timestamptz
+  * expires_at : timestamptz
+  * status : text
+}
+
+entity copy_events {
+  * event_id : bigint <<PK>>
+  --
+  * copy_id : integer <<FK>>
+  * event_type : text
+  * event_on : date
+  * created_at : timestamptz
+  loan_id : bigint <<FK>>
+  librarian_id : integer <<FK>>
+  note : text
+}
+
+' ---------- связи ----------
+publishers   ||--o{ books          : "издаёт"
+genres       ||--o{ books          : "жанр"
+books        ||--o{ book_authors   : "авторство"
+authors      ||--o{ book_authors   : "написал"
+books        ||--o{ book_copies    : "экземпляры"
+book_copies  ||--o{ loans          : "выдаётся"
+readers      ||--o{ loans          : "берёт"
+librarians   ||--o{ loans          : "выдал"
+loans        ||--o| loan_returns   : "закрывается"
+librarians   ||--o{ loan_returns   : "принял"
+loans        ||--o| fines          : "штраф"
+fine_tariffs ||--o{ fines          : "по тарифу"
+readers      ||--o{ reservations   : "бронирует"
+books        ||--o{ reservations   : "бронь на"
+book_copies  ||--o{ copy_events    : "история"
+loans        |o--o{ copy_events    : "связано с"
+librarians   |o--o{ copy_events    : "кто"
+
+note bottom of copy_events
+  Журнал заполняют триггеры:
+  received / issued / returned /
+  sent_to_repair / repaired / written_off
+end note
+
+note bottom of fines
+  Создаётся ТОЛЬКО триггером при возврате
+  с просрочкой (задание 3)
+end note
+@enduml

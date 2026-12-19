@@ -1,0 +1,125 @@
+--- docs/schema_before.sql	2026-12-19 23:46:32.841412091 +0500
++++ docs/schema_after.sql	2026-12-19 23:46:32.933412096 +0500
+@@ -25,6 +25,20 @@
+ 
+ 
+ --
++-- Name: pg_trgm; Type: EXTENSION; Schema: -; Owner: -
++--
++
++CREATE EXTENSION IF NOT EXISTS pg_trgm WITH SCHEMA public;
++
++
++--
++-- Name: EXTENSION pg_trgm; Type: COMMENT; Schema: -; Owner: -
++--
++
++COMMENT ON EXTENSION pg_trgm IS 'text similarity measurement and index searching based on trigrams';
++
++
++--
+ -- Name: fn_copies_after_insert(); Type: FUNCTION; Schema: library; Owner: -
+ --
+ 
+@@ -324,6 +338,7 @@
+     publisher_id integer NOT NULL,
+     genre_id integer NOT NULL,
+     isbn text,
++    title_tsv tsvector GENERATED ALWAYS AS (to_tsvector('russian'::regconfig, title)) STORED,
+     CONSTRAINT ck_books_title CHECK ((btrim(title) <> ''::text)),
+     CONSTRAINT ck_books_year CHECK (((publication_year IS NULL) OR ((publication_year >= 1400) AND (publication_year <= 2100))))
+ );
+@@ -587,6 +602,22 @@
+ 
+ 
+ --
++-- Name: mv_book_loan_stats; Type: MATERIALIZED VIEW; Schema: library; Owner: -
++--
++
++CREATE MATERIALIZED VIEW library.mv_book_loan_stats AS
++ SELECT b.book_id,
++    count(DISTINCT c.copy_id) AS copies_count,
++    count(l.loan_id) AS loans_count,
++    max(l.loaned_on) AS last_loaned_on
++   FROM ((library.books b
++     LEFT JOIN library.book_copies c ON ((c.book_id = b.book_id)))
++     LEFT JOIN library.loans l ON ((l.copy_id = c.copy_id)))
++  GROUP BY b.book_id
++  WITH NO DATA;
++
++
++--
+ -- Name: publishers; Type: TABLE; Schema: library; Owner: -
+ --
+ 
+@@ -694,6 +725,21 @@
+ 
+ 
+ --
++-- Name: v_books_never_loaned; Type: VIEW; Schema: library; Owner: -
++--
++
++CREATE VIEW library.v_books_never_loaned AS
++ SELECT book_id,
++    title,
++    publication_year
++   FROM library.books b
++  WHERE (NOT (EXISTS ( SELECT 1
++           FROM (library.book_copies c
++             JOIN library.loans l ON ((l.copy_id = c.copy_id)))
++          WHERE (c.book_id = b.book_id))));
++
++
++--
+ -- Name: v_copy_history; Type: VIEW; Schema: library; Owner: -
+ --
+ 
+@@ -945,6 +991,20 @@
+ 
+ 
+ --
++-- Name: idx_books_title_fts; Type: INDEX; Schema: library; Owner: -
++--
++
++CREATE INDEX idx_books_title_fts ON library.books USING gin (title_tsv);
++
++
++--
++-- Name: idx_books_title_trgm; Type: INDEX; Schema: library; Owner: -
++--
++
++CREATE INDEX idx_books_title_trgm ON library.books USING gin (title public.gin_trgm_ops);
++
++
++--
+ -- Name: idx_copies_book; Type: INDEX; Schema: library; Owner: -
+ --
+ 
+@@ -987,6 +1047,13 @@
+ 
+ 
+ --
++-- Name: idx_mv_book_never; Type: INDEX; Schema: library; Owner: -
++--
++
++CREATE INDEX idx_mv_book_never ON library.mv_book_loan_stats USING btree (book_id) WHERE (loans_count = 0);
++
++
++--
+ -- Name: idx_readers_name; Type: INDEX; Schema: library; Owner: -
+ --
+ 
+@@ -1001,6 +1068,13 @@
+ 
+ 
+ --
++-- Name: uq_mv_book_loan_stats; Type: INDEX; Schema: library; Owner: -
++--
++
++CREATE UNIQUE INDEX uq_mv_book_loan_stats ON library.mv_book_loan_stats USING btree (book_id);
++
++
++--
+ -- Name: uq_readers_email; Type: INDEX; Schema: library; Owner: -
+ --
+ 
