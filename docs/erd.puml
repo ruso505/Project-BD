@@ -82,7 +82,7 @@ entity librarians {
   * is_active : boolean
 }
 
-' выдачи, возвраты, штрафы ----------
+' выдачи, возвраты, штрафы 
 entity loans {
   * loan_id : bigint <<PK>>
   --
