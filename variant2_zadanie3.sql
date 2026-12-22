@@ -1,39 +1,22 @@
--- ============================================================================
--- Вариант 2. «Библиотека». ЗАДАНИЕ 3. Бизнес-логика: триггеры, отчёт, приватность
--- СУБД: PostgreSQL 15+ (проверено на 16)
--- Требует: variant2_zadanie2.sql (схема library). Запускать от суперпользователя
---          (создаёт роль). Тестовые данные и демонстрация — variant2_zadanie3_demo.sql.
---
--- Заказчик: «Триггер: при возврате, если просрочено — автоматически создавать
---   запись штрафа по тарифу. Отчёт: топ-10 самых читаемых авторов за последний год.
---   Скрыть от обычного библиотекаря email и адрес читателя — пусть видит только
---   ФИО и номер билета.»
---
--- Реализованы все три механики:
---   А. Триггер штрафа (+ вспомогательные триггеры: контроль выдачи, статус экземпляра, история)
---   Б. Отчёт «топ-N авторов» (функция + view за последний год)
---   В. Приватность: view без email/адреса + роль lib_librarian с минимальными правами
--- ============================================================================
+--ЗАДАНИЕ 3. Бизнес-логика: триггеры, отчёт, приватность
+--Требует: variant2_zadanie2.sql (схема library). Запускать от суперпользователя (создаёт роль). Тестовые данные и демонстрация — variant2_zadanie3_demo.sql.
+--Реализованы все три механики:
+--  А. Триггер штрафа (+ вспомогательные триггеры: контроль выдачи, статус экземпляра, история)
+--  Б. Отчёт «топ-N авторов» (функция + view за последний год)
+--  В. Приватность: view без email/адреса + роль lib_librarian с минимальными правами
 
 SET search_path TO library, public;
 
--- ============================================================================
--- А. ТРИГГЕРЫ
--- Карта триггеров:
---   book_copies AFTER INSERT                 -> событие 'received' в copy_events
---   book_copies AFTER UPDATE OF status       -> события ремонта / списания
---   loans       BEFORE INSERT                -> проверки выдачи, блокировка экземпляра, due_on, статус on_loan
---   loans       AFTER  INSERT                -> событие 'issued'
---   loan_returns BEFORE INSERT               -> проверки возврата
---   loan_returns AFTER  INSERT               -> статус экземпляра, событие 'returned', **ШТРАФ**
---
--- Все функции — SECURITY DEFINER: библиотекарь (роль lib_librarian) вставляет только в
--- loans/loan_returns, а штрафы, статусы и журнал меняет триггер от имени владельца схемы.
--- Поэтому прямых прав на fines (INSERT) и book_copies (UPDATE) у библиотекаря нет и
--- обойти бизнес-правила руками он не может. SET search_path защищает от подмены объектов.
--- ============================================================================
+--А. ТРИГГЕРЫ
+--Карта триггеров:
+--  book_copies AFTER INSERT                 -> событие 'received' в copy_events
+--  book_copies AFTER UPDATE OF status       -> события ремонта / списания
+--  loans       BEFORE INSERT                -> проверки выдачи, блокировка экземпляра, due_on, статус on_loan
+--  loans       AFTER  INSERT                -> событие 'issued'
+--  loan_returns BEFORE INSERT               -> проверки возврата
+--  loan_returns AFTER  INSERT               -> статус экземпляра, событие 'returned', **ШТРАФ**
 
--- ---- Журнал: поступление экземпляра ---------------------------------------
+--Журнал: поступление экземпляра 
 CREATE OR REPLACE FUNCTION fn_copies_after_insert() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = library, public AS $$
 BEGIN
@@ -46,8 +29,7 @@ CREATE TRIGGER trg_copies_ai
 AFTER INSERT ON book_copies
 FOR EACH ROW EXECUTE FUNCTION fn_copies_after_insert();
 
--- ---- Журнал: ремонт / списание (статусы on_loan/available из потока выдач не пишем:
---      для них есть события issued/returned) ---------------------------------
+--Журнал: ремонт / списание (статусы on_loan/available из потока выдач не пишем: для них есть события issued/returned)
 CREATE OR REPLACE FUNCTION fn_copies_status_changed() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = library, public AS $$
 DECLARE
@@ -70,15 +52,15 @@ AFTER UPDATE OF status ON book_copies
 FOR EACH ROW WHEN (OLD.status IS DISTINCT FROM NEW.status)
 EXECUTE FUNCTION fn_copies_status_changed();
 
--- ---- Выдача: проверки до вставки ---------------------------------------------
+--Выдача: проверки до вставки
 CREATE OR REPLACE FUNCTION fn_loans_before_insert() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = library, public AS $$
 DECLARE
     v_status text;
     v_active boolean;
 BEGIN
-    -- FOR UPDATE: два кассира одновременно не выдадут один и тот же экземпляр —
-    -- второй будет ждать первого и увидит уже статус on_loan.
+    --FOR UPDATE: два кассира одновременно не выдадут один и тот же экземпляр —
+    --второй будет ждать первого и увидит уже статус on_loan.
     SELECT status INTO v_status FROM book_copies WHERE copy_id = NEW.copy_id FOR UPDATE;
     IF NOT FOUND THEN
         RAISE EXCEPTION 'Экземпляр % не найден', NEW.copy_id;
@@ -105,7 +87,7 @@ CREATE TRIGGER trg_loans_bi
 BEFORE INSERT ON loans
 FOR EACH ROW EXECUTE FUNCTION fn_loans_before_insert();
 
--- ---- Выдача: запись в журнал экземпляра (после вставки — нужен готовый loan_id для FK) ----
+--Выдача: запись в журнал экземпляра (после вставки — нужен готовый loan_id для FK)
 CREATE OR REPLACE FUNCTION fn_loans_after_insert() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = library, public AS $$
 BEGIN
@@ -118,7 +100,7 @@ CREATE TRIGGER trg_loans_ai
 AFTER INSERT ON loans
 FOR EACH ROW EXECUTE FUNCTION fn_loans_after_insert();
 
--- ---- Возврат: проверки до вставки ---------------------------------------------
+--Возврат: проверки до вставки 
 CREATE OR REPLACE FUNCTION fn_returns_before_insert() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = library, public AS $$
 DECLARE
@@ -141,13 +123,13 @@ CREATE TRIGGER trg_returns_bi
 BEFORE INSERT ON loan_returns
 FOR EACH ROW EXECUTE FUNCTION fn_returns_before_insert();
 
--- ---- Возврат: статус экземпляра, журнал и ШТРАФ ЗА ПРОСРОЧКУ -------------------
--- Правило штрафа (допущения A-13..A-15):
---   просрочка        = returned_on - due_on   (в календарных днях)
---   тариф            = действующий на ДАТУ ВОЗВРАТА (fine_tariffs.valid_from..valid_to)
---   штрафуемые дни   = просрочка - grace_days
---   сумма            = штрафуемые дни * per_day_amount, но не больше max_amount (если задан)
---   если штрафуемых дней нет (просрочки нет или она в рамках льготы) — штраф не создаётся
+--Возврат: статус экземпляра, журнал и ШТРАФ ЗА ПРОСРОЧКУ 
+--Правило штрафа (допущения A-13..A-15):
+--  просрочка        = returned_on - due_on   (в календарных днях)
+--  тариф            = действующий на ДАТУ ВОЗВРАТА (fine_tariffs.valid_from..valid_to)
+--  штрафуемые дни   = просрочка - grace_days
+--  сумма            = штрафуемые дни * per_day_amount, но не больше max_amount (если задан)
+--  если штрафуемых дней нет (просрочки нет или она в рамках льготы) — штраф не создаётся
 CREATE OR REPLACE FUNCTION fn_returns_after_insert() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = library, public AS $$
 DECLARE
@@ -160,16 +142,16 @@ DECLARE
 BEGIN
     SELECT copy_id, due_on INTO v_copy_id, v_due_on FROM loans WHERE loan_id = NEW.loan_id;
 
-    -- 1) экземпляр снова доступен (или уходит в ремонт, если вернули повреждённым)
+    --1) экземпляр снова доступен (или уходит в ремонт, если вернули повреждённым)
     UPDATE book_copies
        SET status = CASE WHEN NEW.condition = 'damaged' THEN 'under_repair' ELSE 'available' END
      WHERE copy_id = v_copy_id;
 
-    -- 2) журнал экземпляра
+    --2) журнал экземпляра
     INSERT INTO copy_events (copy_id, event_type, event_on, loan_id, librarian_id, note)
     VALUES (v_copy_id, 'returned', NEW.returned_on, NEW.loan_id, NEW.librarian_id, NEW.note);
 
-    -- 3) штраф
+    --3) штраф
     v_overdue := NEW.returned_on - v_due_on;
     IF v_overdue > 0 THEN
         SELECT * INTO v_tariff
@@ -198,12 +180,10 @@ CREATE TRIGGER trg_returns_ai
 AFTER INSERT ON loan_returns
 FOR EACH ROW EXECUTE FUNCTION fn_returns_after_insert();
 
--- ============================================================================
--- Б. ОТЧЁТ: топ-N самых читаемых авторов
--- «Читаемость» = число выдач книг автора за период. Книга двух авторов засчитывается
--- каждому (A-16). Равенство выдач разрешается по алфавиту (детерминированный порядок).
--- Запрос параметризован: по умолчанию — последние 12 месяцев и 10 строк.
--- ============================================================================
+--Б. ОТЧЁТ: топ-N самых читаемых авторов
+--«Читаемость» = число выдач книг автора за период. Книга двух авторов засчитывается каждому (A-16). Равенство выдач разрешается по алфавиту (детерминированный порядок).
+--Запрос параметризован: по умолчанию — последние 12 месяцев и 10 строк.
+
 CREATE OR REPLACE FUNCTION report_top_authors(
     p_from  date    DEFAULT ((CURRENT_DATE - INTERVAL '1 year')::date),
     p_to    date    DEFAULT CURRENT_DATE,
@@ -236,20 +216,18 @@ SELECT * FROM report_top_authors();
 COMMENT ON FUNCTION report_top_authors(date, date, integer)
     IS 'Топ-N авторов по числу выдач за период; по умолчанию 10 авторов за последний год';
 
--- ============================================================================
--- В. ПРИВАТНОСТЬ: библиотекарь видит только ФИО и номер билета
--- Механизм: (1) у роли lib_librarian НЕТ никаких прав на таблицу readers;
---           (2) доступ только через view, в котором нет email, адреса, телефона, даты рождения.
--- View работает с правами владельца (security_invoker по умолчанию выключен),
--- поэтому роль читает view, не имея прав на таблицу.
--- ============================================================================
+--В. ПРИВАТНОСТЬ: библиотекарь видит только ФИО и номер билета
+--Механизм: (1) у роли lib_librarian НЕТ никаких прав на таблицу readers;
+--          (2) доступ только через view, в котором нет email, адреса, телефона, даты рождения.
+--View работает с правами владельца (security_invoker по умолчанию выключен), поэтому роль читает view, не имея прав на таблицу.
+
 CREATE OR REPLACE VIEW v_readers_for_librarian AS
 SELECT r.reader_id,                -- технический id нужен, чтобы оформить выдачу
        r.library_card_no,
        concat_ws(' ', r.last_name, r.first_name, r.middle_name) AS full_name
 FROM readers r;
 
--- История экземпляра для библиотекаря: читатель показан только ФИО + номером билета
+--История экземпляра для библиотекаря: читатель показан только ФИО + номером билета
 CREATE OR REPLACE VIEW v_copy_history AS
 SELECT e.event_id,
        c.copy_id,
@@ -268,8 +246,8 @@ LEFT JOIN loans l         ON l.loan_id = e.loan_id
 LEFT JOIN readers rf      ON rf.reader_id = l.reader_id
 LEFT JOIN librarians lb   ON lb.librarian_id = e.librarian_id;
 
--- Роль. NOLOGIN: это «группа прав»; реальных сотрудников в неё добавляют:
---   CREATE ROLE anna LOGIN PASSWORD '...' IN ROLE lib_librarian;
+--Роль. NOLOGIN: это «группа прав»; реальных сотрудников в неё добавляют:
+--  CREATE ROLE anna LOGIN PASSWORD '...' IN ROLE lib_librarian;
 DO $$
 BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'lib_librarian') THEN
@@ -279,31 +257,28 @@ END $$;
 
 ALTER ROLE lib_librarian SET search_path = library, public;
 
--- Чистый лист (на случай повторного запуска), затем минимально необходимые права
+--Чистый лист (на случай повторного запуска), затем минимально необходимые права
 REVOKE ALL ON ALL TABLES    IN SCHEMA library FROM lib_librarian;
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA library FROM lib_librarian;
 GRANT USAGE ON SCHEMA library TO lib_librarian;
 
--- Читать: каталог, экземпляры, выдачи, штрафы, журнал, тарифы, бронирования, коллег
+--Читать: каталог, экземпляры, выдачи, штрафы, журнал, тарифы, бронирования, коллег
 GRANT SELECT ON publishers, genres, authors, books, book_authors, book_copies,
                 librarians, loans, loan_returns, fine_tariffs, fines,
                 reservations, copy_events
 TO lib_librarian;
 
--- Читатели — только через view (таблица readers НЕ выдана!)
+--Читатели — только через view (таблица readers НЕ выдана)
 GRANT SELECT ON v_readers_for_librarian, v_copy_history, v_top_authors_last_year TO lib_librarian;
 
--- Писать: только то, что делает библиотекарь руками
+--Писать: только то, что делает библиотекарь руками
 GRANT INSERT ON loans, loan_returns, reservations TO lib_librarian;
-GRANT UPDATE (status)           ON reservations TO lib_librarian;   -- снять / выполнить бронь
-GRANT UPDATE (status, paid_at)  ON fines        TO lib_librarian;   -- принять оплату штрафа (колоночное право)
+GRANT UPDATE (status)           ON reservations TO lib_librarian;   --снять / выполнить бронь
+GRANT UPDATE (status, paid_at)  ON fines        TO lib_librarian;   --принять оплату штрафа (колоночное право)
 
 GRANT EXECUTE ON FUNCTION report_top_authors(date, date, integer) TO lib_librarian;
 
--- Нет у библиотекаря (и это правильно): INSERT/UPDATE/DELETE на fines и book_copies,
--- любые права на readers, DELETE чего-либо, изменение тарифов.
-
--- Контрольный вывод: какие права есть у роли на таблицу readers и на view (ожидаем: false / true)
+--Контрольный вывод: какие права есть у роли на таблицу readers и на view (ожидаем: false / true)
 SELECT has_table_privilege('lib_librarian', 'library.readers', 'SELECT')                 AS can_select_readers_table,
        has_table_privilege('lib_librarian', 'library.v_readers_for_librarian', 'SELECT') AS can_select_readers_view,
        has_column_privilege('lib_librarian', 'library.readers', 'email', 'SELECT')       AS can_read_email;
