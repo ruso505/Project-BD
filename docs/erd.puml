@@ -1,6 +1,4 @@
 @startuml erd_library
-' ER-диаграмма схемы library (variant2_zadanie2.sql). 14 таблиц.
-' Как открыть: https://www.plantuml.com/plantuml (вставить текст) или плагин PlantUML в VS Code / IntelliJ.
 ' Обозначения: * — NOT NULL, <<PK>> — первичный ключ, <<FK>> — внешний ключ, <<UQ>> — уникальный.
 hide circle
 skinparam linetype ortho
@@ -12,7 +10,7 @@ skinparam entity {
 
 title Библиотека: схема library (PostgreSQL)
 
-' ---------- каталог ----------
+' каталог 
 entity publishers {
   * publisher_id : integer <<PK>>
   --
@@ -60,7 +58,7 @@ entity book_copies {
   shelf_code : text
 }
 
-' ---------- люди ----------
+' люди 
 entity readers {
   * reader_id : integer <<PK>>
   --
@@ -84,7 +82,7 @@ entity librarians {
   * is_active : boolean
 }
 
-' ---------- выдачи, возвраты, штрафы ----------
+' выдачи, возвраты, штрафы ----------
 entity loans {
   * loan_id : bigint <<PK>>
   --
@@ -128,7 +126,7 @@ entity fines {
   paid_at : timestamptz
 }
 
-' ---------- брони и история экземпляра ----------
+' брони и история экземпляра 
 entity reservations {
   * reservation_id : bigint <<PK>>
   --
@@ -151,7 +149,7 @@ entity copy_events {
   note : text
 }
 
-' ---------- связи ----------
+' связи 
 publishers   ||--o{ books          : "издаёт"
 genres       ||--o{ books          : "жанр"
 books        ||--o{ book_authors   : "авторство"
