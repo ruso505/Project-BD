@@ -2,7 +2,7 @@
 
 Индивидуальное задание по курсу «Основы проектирования баз данных».
 
-**Студент:** Кулаков Алексей Сергеевич. **Группа:** 11/2-РПО-25/6. **Репозиторий:** `Project-DB`
+**Студент:** Кулаков Алексей Сергеевич. **Группа:** 11/2-РПО-25/6. **Репозиторий:** `Project-BD`
 
 ## СУБД и обоснование выбора
 
@@ -31,7 +31,7 @@
 | Миграция («было → стало») + замеры | [`variant2_zadanie4.sql`](variant2_zadanie4.sql) |
 | Документация по нормализации 1НФ → BCNF | [`docs/normalization.md`](docs/normalization.md) |
 | Список допущений и своя трактовка ТЗ | [`docs/assumptions.md`](docs/assumptions.md) |
-| ERD | [`docs/erd.puml`](docs/erd.puml) (PlantUML) и [`docs/erd.png`](docs/erd.png) / , [`docs/erd.svg`](docs/erd.svg) (картинка) |
+| ERD | [`docs/erd.puml`](docs/erd.puml) (PlantUML) и [`docs/erd.png`](docs/erd.png) , [`docs/erd.svg`](docs/erd.svg) (картинка) |
 | Diff «было → стало» для п. 4 | [`docs/zadanie4_schema_diff.patch`](docs/zadanie4_schema_diff.patch), разбор — [`docs/zadanie4_report.md`](docs/zadanie4_report.md) |
 
 ![ERD](docs/erd.png)
