@@ -1,11 +1,3 @@
---
--- PostgreSQL database dump
---
-
-
--- Dumped from database version 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1)
--- Dumped by pg_dump version 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1)
-
 SET statement_timeout = 0;
 SET lock_timeout = 0;
 SET idle_in_transaction_session_timeout = 0;
@@ -17,16 +9,11 @@ SET xmloption = content;
 SET client_min_messages = warning;
 SET row_security = off;
 
---
--- Name: library; Type: SCHEMA; Schema: -; Owner: -
---
+--Name: library; Type: SCHEMA; Schema: -; Owner: 
 
 CREATE SCHEMA library;
 
-
---
--- Name: fn_copies_after_insert(); Type: FUNCTION; Schema: library; Owner: -
---
+--Name: fn_copies_after_insert(); Type: FUNCTION; Schema: library; Owner: 
 
 CREATE FUNCTION library.fn_copies_after_insert() RETURNS trigger
     LANGUAGE plpgsql SECURITY DEFINER
@@ -38,10 +25,7 @@ BEGIN
     RETURN NULL;
 END $$;
 
-
---
--- Name: fn_copies_status_changed(); Type: FUNCTION; Schema: library; Owner: -
---
+--Name: fn_copies_status_changed(); Type: FUNCTION; Schema: library; Owner: 
 
 CREATE FUNCTION library.fn_copies_status_changed() RETURNS trigger
     LANGUAGE plpgsql SECURITY DEFINER
