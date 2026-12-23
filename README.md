@@ -48,6 +48,15 @@
 
 ```powershell
 createdb -U postgres -E UTF8 library_db
+```
+
+Проверьте кодировку:
+
+```powershell
+psql -U postgres -d library_db -Atc "SHOW server_encoding;"
+```
+
+Должно вывести `UTF8`.
 
 ### 2. Запуск всех скриптов
 
