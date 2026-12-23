@@ -49,17 +49,43 @@
 ```powershell
 createdb -U postgres -E UTF8 library_db
 
-**Вручную** (psql, DBeaver, pgAdmin — по порядку, в одной БД):
+### 2. Запуск всех скриптов
+
+**Вариант А — через Git Bash (скрипт `run_all.sh`):**
 
 ```bash
-psql -d library_db -f variant2_zadanie1.sql        # нормализация (отдельная схема norm_demo)
-psql -d library_db -f variant2_zadanie2.sql        # схема library, 14 таблиц
-psql -d library_db -f variant2_zadanie3.sql        # триггеры, отчёт, роль и view
-psql -d library_db -f variant2_zadanie3_demo.sql   # данные + проверки (ASSERT)
-psql -d library_db -f variant2_zadanie4.sql        # нагрузка, миграция, замеры (~20 с)
+export PGHOST=localhost PGUSER=postgres PGPASSWORD=ваш_пароль
+./scripts/run_all.sh library_db
 ```
 
-Файлы 2–4 пересоздают схему `library` (`DROP SCHEMA … CASCADE`), поэтому для повторного прогона достаточно запустить их заново с `variant2_zadanie2.sql`. Демо (`…_demo.sql`) запускается один раз на свежей схеме. Прогон скриптов от начала до конца без ошибок занимает ~25 секунд.
+**Вариант Б — вручную через PowerShell:**
+
+```powershell
+$env:PGHOST="localhost"
+$env:PGUSER="postgres"
+$env:PGPASSWORD="ваш_пароль"
+
+psql -d library_db -f variant2_zadanie1.sql
+psql -d library_db -f variant2_zadanie2.sql
+psql -d library_db -f variant2_zadanie3.sql
+psql -d library_db -f variant2_zadanie3_demo.sql
+psql -d library_db -f variant2_zadanie4.sql
+```
+
+**Вариант В — через pgAdmin / DataGrip / DBeaver:**
+
+Откройте подключение к базе `library_db`, создайте SQL-консоль и выполните файлы строго по порядку:
+1. `variant2_zadanie1.sql` — нормализация (отдельная схема `norm_demo`)
+2. `variant2_zadanie2.sql` — схема `library`, 14 таблиц
+3. `variant2_zadanie3.sql` — триггеры, отчёт, роль `lib_librarian`, view
+4. `variant2_zadanie3_demo.sql` — тестовые данные и проверки `ASSERT`
+5. `variant2_zadanie4.sql` — нагрузка, миграция, замеры (~20 с)
+
+> **Примечания:**
+> - Проверки `ASSERT` в PostgreSQL включены по умолчанию (`plpgsql.check_asserts = on`); в `scripts/run_all.sh` этот параметр передаётся явно.
+> - Файлы 2–4 пересоздают схему `library` (`DROP SCHEMA … CASCADE`), поэтому для повторного прогона достаточно запустить их заново с `variant2_zadanie2.sql`.
+> - Демо (`variant2_zadanie3_demo.sql`) запускается один раз на свежей схеме.
+> - Полный прогон занимает ~25 секунд.
 
 Diff схемы для п. 4 и ERD-картинка пересоздаются так:
 
