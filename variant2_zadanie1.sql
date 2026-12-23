@@ -144,6 +144,7 @@ END $$;
 --  nf2_book_author, nf2_loan: транзитивных цепочек нет.
 --ВЫВОД: на исходных столбцах формально 3НФ уже выполняется.
 
+-- Дополнительно: выносим издательства, жанры и авторов в справочники с суррогатными ключами (подготовка к целевой схеме library).
 CREATE TABLE nf3_publisher (
     publisher_id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     name         text NOT NULL UNIQUE
