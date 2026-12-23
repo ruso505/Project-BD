@@ -5,6 +5,7 @@
 --Проверки сделаны через ASSERT: если правило сломано, скрипт упадёт с понятным текстом.
 
 SET search_path TO library, public;
+SET plpgsql.check_asserts = on;
 
 --1. Справочные данные и каталог
 
