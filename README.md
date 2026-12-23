@@ -40,12 +40,14 @@
 
 Нужен PostgreSQL 15+ и право суперпользователя (создаётся роль `lib_librarian` и расширение `pg_trgm`). База должна быть в кодировке **UTF-8** с локалью, понимающей кириллицу.
 
-**Всё сразу (Linux/macOS, `psql` в PATH):**
+### 1. Подготовка базы данных
 
-```bash
-export PGHOST=localhost PGUSER=postgres PGPASSWORD=...   # свои параметры подключения
-scripts/run_all.sh library_db
-```
+Откройте **PowerShell**, **CMD** или **Git Bash** (папка `bin` PostgreSQL должна быть в `PATH`, либо используйте полный путь к `psql.exe`).
+
+Создайте базу в UTF-8 (стандартная установка PostgreSQL для Windows обычно уже использует UTF-8 по умолчанию):
+
+```powershell
+createdb -U postgres -E UTF8 library_db
 
 **Вручную** (psql, DBeaver, pgAdmin — по порядку, в одной БД):
 
