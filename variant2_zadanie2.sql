@@ -1,6 +1,6 @@
 --ЗАДАНИЕ 2. Схема БД (14 таблиц, PK/FK/CHECK/индексы)
 --Запуск: на любой БД; скрипт пересоздаёт схему library с нуля (DROP ... CASCADE).
---ER-диаграмма: docs/erd.puml (+ docs/erd.png).
+--ER-диаграмма: docs/erd.puml (+ docs/erd.png, docs/erd.svg).
 
 DROP SCHEMA IF EXISTS library CASCADE;
 CREATE SCHEMA library;
