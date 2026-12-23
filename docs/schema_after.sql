@@ -1,11 +1,3 @@
---
--- PostgreSQL database dump
---
-
-
--- Dumped from database version 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1)
--- Dumped by pg_dump version 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1)
-
 SET statement_timeout = 0;
 SET lock_timeout = 0;
 SET idle_in_transaction_session_timeout = 0;
@@ -17,30 +9,19 @@ SET xmloption = content;
 SET client_min_messages = warning;
 SET row_security = off;
 
---
--- Name: library; Type: SCHEMA; Schema: -; Owner: -
---
+-- Name: library; Type: SCHEMA; Schema: -; Owner: 
 
 CREATE SCHEMA library;
 
-
---
--- Name: pg_trgm; Type: EXTENSION; Schema: -; Owner: -
---
+-- Name: pg_trgm; Type: EXTENSION; Schema: -; Owner: 
 
 CREATE EXTENSION IF NOT EXISTS pg_trgm WITH SCHEMA public;
 
-
---
 -- Name: EXTENSION pg_trgm; Type: COMMENT; Schema: -; Owner: -
---
 
 COMMENT ON EXTENSION pg_trgm IS 'text similarity measurement and index searching based on trigrams';
 
-
---
--- Name: fn_copies_after_insert(); Type: FUNCTION; Schema: library; Owner: -
---
+-- Name: fn_copies_after_insert(); Type: FUNCTION; Schema: library; Owner: 
 
 CREATE FUNCTION library.fn_copies_after_insert() RETURNS trigger
     LANGUAGE plpgsql SECURITY DEFINER
@@ -52,10 +33,7 @@ BEGIN
     RETURN NULL;
 END $$;
 
-
---
--- Name: fn_copies_status_changed(); Type: FUNCTION; Schema: library; Owner: -
---
+-- Name: fn_copies_status_changed(); Type: FUNCTION; Schema: library; Owner: 
 
 CREATE FUNCTION library.fn_copies_status_changed() RETURNS trigger
     LANGUAGE plpgsql SECURITY DEFINER
@@ -76,10 +54,7 @@ BEGIN
     RETURN NULL;
 END $$;
 
-
---
--- Name: fn_loans_after_insert(); Type: FUNCTION; Schema: library; Owner: -
---
+-- Name: fn_loans_after_insert(); Type: FUNCTION; Schema: library; Owner: 
 
 CREATE FUNCTION library.fn_loans_after_insert() RETURNS trigger
     LANGUAGE plpgsql SECURITY DEFINER
@@ -91,10 +66,7 @@ BEGIN
     RETURN NULL;
 END $$;
 
-
---
--- Name: fn_loans_before_insert(); Type: FUNCTION; Schema: library; Owner: -
---
+-- Name: fn_loans_before_insert(); Type: FUNCTION; Schema: library; Owner: 
 
 CREATE FUNCTION library.fn_loans_before_insert() RETURNS trigger
     LANGUAGE plpgsql SECURITY DEFINER
@@ -104,8 +76,7 @@ DECLARE
     v_status text;
     v_active boolean;
 BEGIN
-    -- FOR UPDATE: два кассира одновременно не выдадут один и тот же экземпляр —
-    -- второй будет ждать первого и увидит уже статус on_loan.
+    --FOR UPDATE: два кассира одновременно не выдадут один и тот же экземпляр второй будет ждать первого и увидит уже статус on_loan.
     SELECT status INTO v_status FROM book_copies WHERE copy_id = NEW.copy_id FOR UPDATE;
     IF NOT FOUND THEN
         RAISE EXCEPTION 'Экземпляр % не найден', NEW.copy_id;
@@ -119,7 +90,7 @@ BEGIN
         RAISE EXCEPTION 'Читатель % не найден или его билет заблокирован', NEW.reader_id;
     END IF;
 
-    -- Срок возврата по умолчанию — 14 дней (допущение A-12)
+    --Срок возврата по умолчанию — 14 дней (допущение A-12)
     IF NEW.due_on IS NULL THEN
         NEW.due_on := NEW.loaned_on + 14;
     END IF;
@@ -128,10 +99,7 @@ BEGIN
     RETURN NEW;
 END $$;
 
-
---
--- Name: fn_returns_after_insert(); Type: FUNCTION; Schema: library; Owner: -
---
+-- Name: fn_returns_after_insert(); Type: FUNCTION; Schema: library; Owner: 
 
 CREATE FUNCTION library.fn_returns_after_insert() RETURNS trigger
     LANGUAGE plpgsql SECURITY DEFINER
@@ -147,16 +115,16 @@ DECLARE
 BEGIN
     SELECT copy_id, due_on INTO v_copy_id, v_due_on FROM loans WHERE loan_id = NEW.loan_id;
 
-    -- 1) экземпляр снова доступен (или уходит в ремонт, если вернули повреждённым)
+    --1) экземпляр снова доступен (или уходит в ремонт, если вернули повреждённым)
     UPDATE book_copies
        SET status = CASE WHEN NEW.condition = 'damaged' THEN 'under_repair' ELSE 'available' END
      WHERE copy_id = v_copy_id;
 
-    -- 2) журнал экземпляра
+    --2) журнал экземпляра
     INSERT INTO copy_events (copy_id, event_type, event_on, loan_id, librarian_id, note)
     VALUES (v_copy_id, 'returned', NEW.returned_on, NEW.loan_id, NEW.librarian_id, NEW.note);
 
-    -- 3) штраф
+    --3) штраф
     v_overdue := NEW.returned_on - v_due_on;
     IF v_overdue > 0 THEN
         SELECT * INTO v_tariff
@@ -164,7 +132,7 @@ BEGIN
          WHERE valid_from <= NEW.returned_on
            AND (valid_to IS NULL OR valid_to >= NEW.returned_on);
         IF NOT FOUND THEN
-            -- Лучше отклонить возврат, чем молча потерять штраф. Тариф обязан быть настроен (A-15).
+            --Лучше отклонить возврат, чем молча потерять штраф. Тариф обязан быть настроен (A-15).
             RAISE EXCEPTION 'Нет действующего штрафного тарифа на %: возврат не проведён', NEW.returned_on;
         END IF;
 
@@ -181,10 +149,7 @@ BEGIN
     RETURN NULL;
 END $$;
 
-
---
--- Name: fn_returns_before_insert(); Type: FUNCTION; Schema: library; Owner: -
---
+-- Name: fn_returns_before_insert(); Type: FUNCTION; Schema: library; Owner: 
 
 CREATE FUNCTION library.fn_returns_before_insert() RETURNS trigger
     LANGUAGE plpgsql SECURITY DEFINER
@@ -206,10 +171,7 @@ BEGIN
     RETURN NEW;
 END $$;
 
-
---
--- Name: report_top_authors(date, date, integer); Type: FUNCTION; Schema: library; Owner: -
---
+-- Name: report_top_authors(date, date, integer); Type: FUNCTION; Schema: library; Owner: 
 
 CREATE FUNCTION library.report_top_authors(p_from date DEFAULT ((CURRENT_DATE - '1 year'::interval))::date, p_to date DEFAULT CURRENT_DATE, p_limit integer DEFAULT 10) RETURNS TABLE(rank_no bigint, author_id integer, author_name text, loans_count bigint, unique_readers bigint)
     LANGUAGE sql STABLE
@@ -233,10 +195,7 @@ CREATE FUNCTION library.report_top_authors(p_from date DEFAULT ((CURRENT_DATE - 
     LIMIT p_limit;
 $$;
 
-
---
--- Name: FUNCTION report_top_authors(p_from date, p_to date, p_limit integer); Type: COMMENT; Schema: library; Owner: -
---
+-- Name: FUNCTION report_top_authors(p_from date, p_to date, p_limit integer); Type: COMMENT; Schema: library; Owner: 
 
 COMMENT ON FUNCTION library.report_top_authors(p_from date, p_to date, p_limit integer) IS 'Топ-N авторов по числу выдач за период; по умолчанию 10 авторов за последний год';
 
@@ -245,9 +204,7 @@ SET default_tablespace = '';
 
 SET default_table_access_method = heap;
 
---
--- Name: authors; Type: TABLE; Schema: library; Owner: -
---
+-- Name: authors; Type: TABLE; Schema: library; Owner: 
 
 CREATE TABLE library.authors (
     author_id integer NOT NULL,
@@ -257,10 +214,7 @@ CREATE TABLE library.authors (
     CONSTRAINT ck_authors_year CHECK (((birth_year IS NULL) OR ((birth_year >= 1) AND (birth_year <= 2100))))
 );
 
-
---
--- Name: authors_author_id_seq; Type: SEQUENCE; Schema: library; Owner: -
---
+-- Name: authors_author_id_seq; Type: SEQUENCE; Schema: library; Owner: 
 
 ALTER TABLE library.authors ALTER COLUMN author_id ADD GENERATED ALWAYS AS IDENTITY (
     SEQUENCE NAME library.authors_author_id_seq
@@ -271,10 +225,7 @@ ALTER TABLE library.authors ALTER COLUMN author_id ADD GENERATED ALWAYS AS IDENT
     CACHE 1
 );
 
-
---
--- Name: book_authors; Type: TABLE; Schema: library; Owner: -
---
+-- Name: book_authors; Type: TABLE; Schema: library; Owner: 
 
 CREATE TABLE library.book_authors (
     book_id integer NOT NULL,
@@ -283,10 +234,7 @@ CREATE TABLE library.book_authors (
     CONSTRAINT ck_book_authors_order CHECK ((author_order > 0))
 );
 
-
---
--- Name: book_copies; Type: TABLE; Schema: library; Owner: -
---
+-- Name: book_copies; Type: TABLE; Schema: library; Owner: 
 
 CREATE TABLE library.book_copies (
     copy_id integer NOT NULL,
@@ -298,24 +246,15 @@ CREATE TABLE library.book_copies (
     CONSTRAINT ck_copies_status CHECK ((status = ANY (ARRAY['available'::text, 'on_loan'::text, 'under_repair'::text, 'written_off'::text])))
 );
 
-
---
--- Name: TABLE book_copies; Type: COMMENT; Schema: library; Owner: -
---
+--Name: TABLE book_copies; Type: COMMENT; Schema: library; Owner: 
 
 COMMENT ON TABLE library.book_copies IS 'Физический экземпляр издания; статус меняют триггеры';
 
-
---
--- Name: COLUMN book_copies.status; Type: COMMENT; Schema: library; Owner: -
---
+--Name: COLUMN book_copies.status; Type: COMMENT; Schema: library; Owner: 
 
 COMMENT ON COLUMN library.book_copies.status IS 'available | on_loan | under_repair | written_off';
 
-
---
--- Name: book_copies_copy_id_seq; Type: SEQUENCE; Schema: library; Owner: -
---
+--Name: book_copies_copy_id_seq; Type: SEQUENCE; Schema: library; Owner: 
 
 ALTER TABLE library.book_copies ALTER COLUMN copy_id ADD GENERATED ALWAYS AS IDENTITY (
     SEQUENCE NAME library.book_copies_copy_id_seq
@@ -326,10 +265,7 @@ ALTER TABLE library.book_copies ALTER COLUMN copy_id ADD GENERATED ALWAYS AS IDE
     CACHE 1
 );
 
-
---
--- Name: books; Type: TABLE; Schema: library; Owner: -
---
+--Name: books; Type: TABLE; Schema: library; Owner:
 
 CREATE TABLE library.books (
     book_id integer NOT NULL,
@@ -343,17 +279,11 @@ CREATE TABLE library.books (
     CONSTRAINT ck_books_year CHECK (((publication_year IS NULL) OR ((publication_year >= 1400) AND (publication_year <= 2100))))
 );
 
-
---
--- Name: TABLE books; Type: COMMENT; Schema: library; Owner: -
---
+--Name: TABLE books; Type: COMMENT; Schema: library; Owner: 
 
 COMMENT ON TABLE library.books IS 'Издание: название, год, издательство, жанр, ISBN';
 
-
---
--- Name: books_book_id_seq; Type: SEQUENCE; Schema: library; Owner: -
---
+--Name: books_book_id_seq; Type: SEQUENCE; Schema: library; Owner: 
 
 ALTER TABLE library.books ALTER COLUMN book_id ADD GENERATED ALWAYS AS IDENTITY (
     SEQUENCE NAME library.books_book_id_seq
@@ -364,10 +294,7 @@ ALTER TABLE library.books ALTER COLUMN book_id ADD GENERATED ALWAYS AS IDENTITY 
     CACHE 1
 );
 
-
---
--- Name: copy_events; Type: TABLE; Schema: library; Owner: -
---
+--Name: copy_events; Type: TABLE; Schema: library; Owner: 
 
 CREATE TABLE library.copy_events (
     event_id bigint NOT NULL,
@@ -381,17 +308,11 @@ CREATE TABLE library.copy_events (
     CONSTRAINT ck_copy_events_type CHECK ((event_type = ANY (ARRAY['received'::text, 'issued'::text, 'returned'::text, 'sent_to_repair'::text, 'repaired'::text, 'written_off'::text])))
 );
 
-
---
--- Name: TABLE copy_events; Type: COMMENT; Schema: library; Owner: -
---
+--Name: TABLE copy_events; Type: COMMENT; Schema: library; Owner: 
 
 COMMENT ON TABLE library.copy_events IS 'Журнал событий экземпляра: поступил/выдан/возвращён/ремонт/списан';
 
-
---
--- Name: copy_events_event_id_seq; Type: SEQUENCE; Schema: library; Owner: -
---
+--Name: copy_events_event_id_seq; Type: SEQUENCE; Schema: library; Owner: 
 
 ALTER TABLE library.copy_events ALTER COLUMN event_id ADD GENERATED ALWAYS AS IDENTITY (
     SEQUENCE NAME library.copy_events_event_id_seq
@@ -402,10 +323,7 @@ ALTER TABLE library.copy_events ALTER COLUMN event_id ADD GENERATED ALWAYS AS ID
     CACHE 1
 );
 
-
---
--- Name: fine_tariffs; Type: TABLE; Schema: library; Owner: -
---
+--Name: fine_tariffs; Type: TABLE; Schema: library; Owner: 
 
 CREATE TABLE library.fine_tariffs (
     tariff_id integer NOT NULL,
@@ -421,10 +339,7 @@ CREATE TABLE library.fine_tariffs (
     CONSTRAINT ck_tariffs_rate CHECK ((per_day_amount > (0)::numeric))
 );
 
-
---
--- Name: fine_tariffs_tariff_id_seq; Type: SEQUENCE; Schema: library; Owner: -
---
+--Name: fine_tariffs_tariff_id_seq; Type: SEQUENCE; Schema: library; Owner: 
 
 ALTER TABLE library.fine_tariffs ALTER COLUMN tariff_id ADD GENERATED ALWAYS AS IDENTITY (
     SEQUENCE NAME library.fine_tariffs_tariff_id_seq
@@ -435,10 +350,7 @@ ALTER TABLE library.fine_tariffs ALTER COLUMN tariff_id ADD GENERATED ALWAYS AS 
     CACHE 1
 );
 
-
---
--- Name: fines; Type: TABLE; Schema: library; Owner: -
---
+--Name: fines; Type: TABLE; Schema: library; Owner: 
 
 CREATE TABLE library.fines (
     fine_id bigint NOT NULL,
@@ -455,17 +367,11 @@ CREATE TABLE library.fines (
     CONSTRAINT ck_fines_status CHECK ((status = ANY (ARRAY['unpaid'::text, 'paid'::text, 'waived'::text])))
 );
 
-
---
--- Name: TABLE fines; Type: COMMENT; Schema: library; Owner: -
---
+--Name: TABLE fines; Type: COMMENT; Schema: library; Owner: 
 
 COMMENT ON TABLE library.fines IS 'Штраф за просрочку; создаётся только триггером';
 
-
---
--- Name: fines_fine_id_seq; Type: SEQUENCE; Schema: library; Owner: -
---
+--Name: fines_fine_id_seq; Type: SEQUENCE; Schema: library; Owner: 
 
 ALTER TABLE library.fines ALTER COLUMN fine_id ADD GENERATED ALWAYS AS IDENTITY (
     SEQUENCE NAME library.fines_fine_id_seq
@@ -476,10 +382,7 @@ ALTER TABLE library.fines ALTER COLUMN fine_id ADD GENERATED ALWAYS AS IDENTITY 
     CACHE 1
 );
 
-
---
--- Name: genres; Type: TABLE; Schema: library; Owner: -
---
+--Name: genres; Type: TABLE; Schema: library; Owner: 
 
 CREATE TABLE library.genres (
     genre_id integer NOT NULL,
@@ -487,10 +390,7 @@ CREATE TABLE library.genres (
     CONSTRAINT ck_genres_name CHECK ((btrim(name) <> ''::text))
 );
 
-
---
--- Name: genres_genre_id_seq; Type: SEQUENCE; Schema: library; Owner: -
---
+--Name: genres_genre_id_seq; Type: SEQUENCE; Schema: library; Owner: 
 
 ALTER TABLE library.genres ALTER COLUMN genre_id ADD GENERATED ALWAYS AS IDENTITY (
     SEQUENCE NAME library.genres_genre_id_seq
@@ -501,10 +401,7 @@ ALTER TABLE library.genres ALTER COLUMN genre_id ADD GENERATED ALWAYS AS IDENTIT
     CACHE 1
 );
 
-
---
--- Name: librarians; Type: TABLE; Schema: library; Owner: -
---
+--Name: librarians; Type: TABLE; Schema: library; Owner: 
 
 CREATE TABLE library.librarians (
     librarian_id integer NOT NULL,
@@ -514,10 +411,7 @@ CREATE TABLE library.librarians (
     CONSTRAINT ck_librarians_name CHECK ((btrim(full_name) <> ''::text))
 );
 
-
---
--- Name: librarians_librarian_id_seq; Type: SEQUENCE; Schema: library; Owner: -
---
+--Name: librarians_librarian_id_seq; Type: SEQUENCE; Schema: library; Owner: 
 
 ALTER TABLE library.librarians ALTER COLUMN librarian_id ADD GENERATED ALWAYS AS IDENTITY (
     SEQUENCE NAME library.librarians_librarian_id_seq
@@ -528,10 +422,7 @@ ALTER TABLE library.librarians ALTER COLUMN librarian_id ADD GENERATED ALWAYS AS
     CACHE 1
 );
 
-
---
--- Name: loan_returns; Type: TABLE; Schema: library; Owner: -
---
+--Name: loan_returns; Type: TABLE; Schema: library; Owner: 
 
 CREATE TABLE library.loan_returns (
     return_id bigint NOT NULL,
@@ -543,17 +434,11 @@ CREATE TABLE library.loan_returns (
     CONSTRAINT ck_loan_returns_condition CHECK ((condition = ANY (ARRAY['good'::text, 'damaged'::text])))
 );
 
-
---
--- Name: TABLE loan_returns; Type: COMMENT; Schema: library; Owner: -
---
+--Name: TABLE loan_returns; Type: COMMENT; Schema: library; Owner: 
 
 COMMENT ON TABLE library.loan_returns IS 'Возврат по выдаче (1:1 с loans); триггер создаёт штраф при просрочке';
 
-
---
--- Name: loan_returns_return_id_seq; Type: SEQUENCE; Schema: library; Owner: -
---
+--Name: loan_returns_return_id_seq; Type: SEQUENCE; Schema: library; Owner: 
 
 ALTER TABLE library.loan_returns ALTER COLUMN return_id ADD GENERATED ALWAYS AS IDENTITY (
     SEQUENCE NAME library.loan_returns_return_id_seq
@@ -564,10 +449,7 @@ ALTER TABLE library.loan_returns ALTER COLUMN return_id ADD GENERATED ALWAYS AS 
     CACHE 1
 );
 
-
---
--- Name: loans; Type: TABLE; Schema: library; Owner: -
---
+--Name: loans; Type: TABLE; Schema: library; Owner: 
 
 CREATE TABLE library.loans (
     loan_id bigint NOT NULL,
@@ -579,17 +461,11 @@ CREATE TABLE library.loans (
     CONSTRAINT ck_loans_dates CHECK ((due_on >= loaned_on))
 );
 
-
---
--- Name: TABLE loans; Type: COMMENT; Schema: library; Owner: -
---
+--Name: TABLE loans; Type: COMMENT; Schema: library; Owner: 
 
 COMMENT ON TABLE library.loans IS 'Выдача экземпляра читателю; нет строки в loan_returns = книга на руках';
 
-
---
--- Name: loans_loan_id_seq; Type: SEQUENCE; Schema: library; Owner: -
---
+--Name: loans_loan_id_seq; Type: SEQUENCE; Schema: library; Owner: 
 
 ALTER TABLE library.loans ALTER COLUMN loan_id ADD GENERATED ALWAYS AS IDENTITY (
     SEQUENCE NAME library.loans_loan_id_seq
@@ -600,10 +476,7 @@ ALTER TABLE library.loans ALTER COLUMN loan_id ADD GENERATED ALWAYS AS IDENTITY 
     CACHE 1
 );
 
-
---
--- Name: mv_book_loan_stats; Type: MATERIALIZED VIEW; Schema: library; Owner: -
---
+--Name: mv_book_loan_stats; Type: MATERIALIZED VIEW; Schema: library; Owner: 
 
 CREATE MATERIALIZED VIEW library.mv_book_loan_stats AS
  SELECT b.book_id,
@@ -616,10 +489,7 @@ CREATE MATERIALIZED VIEW library.mv_book_loan_stats AS
   GROUP BY b.book_id
   WITH NO DATA;
 
-
---
--- Name: publishers; Type: TABLE; Schema: library; Owner: -
---
+--Name: publishers; Type: TABLE; Schema: library; Owner: 
 
 CREATE TABLE library.publishers (
     publisher_id integer NOT NULL,
@@ -628,10 +498,7 @@ CREATE TABLE library.publishers (
     CONSTRAINT ck_publishers_name CHECK ((btrim(name) <> ''::text))
 );
 
-
---
--- Name: publishers_publisher_id_seq; Type: SEQUENCE; Schema: library; Owner: -
---
+--Name: publishers_publisher_id_seq; Type: SEQUENCE; Schema: library; Owner: 
 
 ALTER TABLE library.publishers ALTER COLUMN publisher_id ADD GENERATED ALWAYS AS IDENTITY (
     SEQUENCE NAME library.publishers_publisher_id_seq
@@ -642,10 +509,7 @@ ALTER TABLE library.publishers ALTER COLUMN publisher_id ADD GENERATED ALWAYS AS
     CACHE 1
 );
 
-
---
--- Name: readers; Type: TABLE; Schema: library; Owner: -
---
+--Name: readers; Type: TABLE; Schema: library; Owner: 
 
 CREATE TABLE library.readers (
     reader_id integer NOT NULL,
@@ -665,24 +529,15 @@ CREATE TABLE library.readers (
     CONSTRAINT ck_readers_phone CHECK (((phone IS NULL) OR (phone ~ '^\+?[0-9]{10,15}$'::text)))
 );
 
-
---
--- Name: COLUMN readers.email; Type: COMMENT; Schema: library; Owner: -
---
+--Name: COLUMN readers.email; Type: COMMENT; Schema: library; Owner: 
 
 COMMENT ON COLUMN library.readers.email IS 'Персональные данные: недоступны роли lib_librarian';
 
-
---
--- Name: COLUMN readers.address; Type: COMMENT; Schema: library; Owner: -
---
+--Name: COLUMN readers.address; Type: COMMENT; Schema: library; Owner: 
 
 COMMENT ON COLUMN library.readers.address IS 'Персональные данные: недоступны роли lib_librarian';
 
-
---
--- Name: readers_reader_id_seq; Type: SEQUENCE; Schema: library; Owner: -
---
+--Name: readers_reader_id_seq; Type: SEQUENCE; Schema: library; Owner: 
 
 ALTER TABLE library.readers ALTER COLUMN reader_id ADD GENERATED ALWAYS AS IDENTITY (
     SEQUENCE NAME library.readers_reader_id_seq
@@ -693,10 +548,7 @@ ALTER TABLE library.readers ALTER COLUMN reader_id ADD GENERATED ALWAYS AS IDENT
     CACHE 1
 );
 
-
---
--- Name: reservations; Type: TABLE; Schema: library; Owner: -
---
+--Name: reservations; Type: TABLE; Schema: library; Owner: 
 
 CREATE TABLE library.reservations (
     reservation_id bigint NOT NULL,
@@ -709,10 +561,7 @@ CREATE TABLE library.reservations (
     CONSTRAINT ck_reservations_status CHECK ((status = ANY (ARRAY['active'::text, 'fulfilled'::text, 'cancelled'::text, 'expired'::text])))
 );
 
-
---
--- Name: reservations_reservation_id_seq; Type: SEQUENCE; Schema: library; Owner: -
---
+--Name: reservations_reservation_id_seq; Type: SEQUENCE; Schema: library; Owner: 
 
 ALTER TABLE library.reservations ALTER COLUMN reservation_id ADD GENERATED ALWAYS AS IDENTITY (
     SEQUENCE NAME library.reservations_reservation_id_seq
@@ -723,10 +572,7 @@ ALTER TABLE library.reservations ALTER COLUMN reservation_id ADD GENERATED ALWAY
     CACHE 1
 );
 
-
---
--- Name: v_books_never_loaned; Type: VIEW; Schema: library; Owner: -
---
+--Name: v_books_never_loaned; Type: VIEW; Schema: library; Owner: 
 
 CREATE VIEW library.v_books_never_loaned AS
  SELECT book_id,
@@ -738,10 +584,7 @@ CREATE VIEW library.v_books_never_loaned AS
              JOIN library.loans l ON ((l.copy_id = c.copy_id)))
           WHERE (c.book_id = b.book_id))));
 
-
---
--- Name: v_copy_history; Type: VIEW; Schema: library; Owner: -
---
+--Name: v_copy_history; Type: VIEW; Schema: library; Owner: 
 
 CREATE VIEW library.v_copy_history AS
  SELECT e.event_id,
@@ -761,10 +604,7 @@ CREATE VIEW library.v_copy_history AS
      LEFT JOIN library.readers rf ON ((rf.reader_id = l.reader_id)))
      LEFT JOIN library.librarians lb ON ((lb.librarian_id = e.librarian_id)));
 
-
---
--- Name: v_readers_for_librarian; Type: VIEW; Schema: library; Owner: -
---
+--Name: v_readers_for_librarian; Type: VIEW; Schema: library; Owner: 
 
 CREATE VIEW library.v_readers_for_librarian AS
  SELECT reader_id,
@@ -772,10 +612,7 @@ CREATE VIEW library.v_readers_for_librarian AS
     concat_ws(' '::text, last_name, first_name, middle_name) AS full_name
    FROM library.readers r;
 
-
---
--- Name: v_top_authors_last_year; Type: VIEW; Schema: library; Owner: -
---
+--Name: v_top_authors_last_year; Type: VIEW; Schema: library; Owner: 
 
 CREATE VIEW library.v_top_authors_last_year AS
  SELECT rank_no,
@@ -785,489 +622,295 @@ CREATE VIEW library.v_top_authors_last_year AS
     unique_readers
    FROM library.report_top_authors() report_top_authors(rank_no, author_id, author_name, loans_count, unique_readers);
 
-
---
--- Name: fine_tariffs ex_tariffs_no_overlap; Type: CONSTRAINT; Schema: library; Owner: -
---
+--Name: fine_tariffs ex_tariffs_no_overlap; Type: CONSTRAINT; Schema: library; Owner:
 
 ALTER TABLE ONLY library.fine_tariffs
     ADD CONSTRAINT ex_tariffs_no_overlap EXCLUDE USING gist (daterange(valid_from, valid_to, '[]'::text) WITH &&);
 
-
---
--- Name: authors pk_authors; Type: CONSTRAINT; Schema: library; Owner: -
---
+--Name: authors pk_authors; Type: CONSTRAINT; Schema: library; Owner: 
 
 ALTER TABLE ONLY library.authors
     ADD CONSTRAINT pk_authors PRIMARY KEY (author_id);
 
-
---
--- Name: book_authors pk_book_authors; Type: CONSTRAINT; Schema: library; Owner: -
---
+--Name: book_authors pk_book_authors; Type: CONSTRAINT; Schema: library; Owner: 
 
 ALTER TABLE ONLY library.book_authors
     ADD CONSTRAINT pk_book_authors PRIMARY KEY (book_id, author_id);
 
-
---
--- Name: book_copies pk_book_copies; Type: CONSTRAINT; Schema: library; Owner: -
---
+--Name: book_copies pk_book_copies; Type: CONSTRAINT; Schema: library; Owner: 
 
 ALTER TABLE ONLY library.book_copies
     ADD CONSTRAINT pk_book_copies PRIMARY KEY (copy_id);
 
-
---
--- Name: books pk_books; Type: CONSTRAINT; Schema: library; Owner: -
---
+--Name: books pk_books; Type: CONSTRAINT; Schema: library; Owner:
 
 ALTER TABLE ONLY library.books
     ADD CONSTRAINT pk_books PRIMARY KEY (book_id);
 
-
---
--- Name: copy_events pk_copy_events; Type: CONSTRAINT; Schema: library; Owner: -
---
+--Name: copy_events pk_copy_events; Type: CONSTRAINT; Schema: library; Owner:
 
 ALTER TABLE ONLY library.copy_events
     ADD CONSTRAINT pk_copy_events PRIMARY KEY (event_id);
 
-
---
--- Name: fine_tariffs pk_fine_tariffs; Type: CONSTRAINT; Schema: library; Owner: -
---
+--Name: fine_tariffs pk_fine_tariffs; Type: CONSTRAINT; Schema: library; Owner: 
 
 ALTER TABLE ONLY library.fine_tariffs
     ADD CONSTRAINT pk_fine_tariffs PRIMARY KEY (tariff_id);
 
-
---
--- Name: fines pk_fines; Type: CONSTRAINT; Schema: library; Owner: -
---
+--Name: fines pk_fines; Type: CONSTRAINT; Schema: library; Owner: 
 
 ALTER TABLE ONLY library.fines
     ADD CONSTRAINT pk_fines PRIMARY KEY (fine_id);
 
-
---
--- Name: genres pk_genres; Type: CONSTRAINT; Schema: library; Owner: -
---
+--Name: genres pk_genres; Type: CONSTRAINT; Schema: library; Owner: 
 
 ALTER TABLE ONLY library.genres
     ADD CONSTRAINT pk_genres PRIMARY KEY (genre_id);
 
-
---
--- Name: librarians pk_librarians; Type: CONSTRAINT; Schema: library; Owner: -
---
+--Name: librarians pk_librarians; Type: CONSTRAINT; Schema: library; Owner: 
 
 ALTER TABLE ONLY library.librarians
     ADD CONSTRAINT pk_librarians PRIMARY KEY (librarian_id);
 
-
---
--- Name: loan_returns pk_loan_returns; Type: CONSTRAINT; Schema: library; Owner: -
---
+--Name: loan_returns pk_loan_returns; Type: CONSTRAINT; Schema: library; Owner: 
 
 ALTER TABLE ONLY library.loan_returns
     ADD CONSTRAINT pk_loan_returns PRIMARY KEY (return_id);
 
-
---
--- Name: loans pk_loans; Type: CONSTRAINT; Schema: library; Owner: -
---
+--Name: loans pk_loans; Type: CONSTRAINT; Schema: library; Owner: 
 
 ALTER TABLE ONLY library.loans
     ADD CONSTRAINT pk_loans PRIMARY KEY (loan_id);
 
-
---
--- Name: publishers pk_publishers; Type: CONSTRAINT; Schema: library; Owner: -
---
+--Name: publishers pk_publishers; Type: CONSTRAINT; Schema: library; Owner:
 
 ALTER TABLE ONLY library.publishers
     ADD CONSTRAINT pk_publishers PRIMARY KEY (publisher_id);
 
-
---
--- Name: readers pk_readers; Type: CONSTRAINT; Schema: library; Owner: -
---
+--Name: readers pk_readers; Type: CONSTRAINT; Schema: library; Owner: 
 
 ALTER TABLE ONLY library.readers
     ADD CONSTRAINT pk_readers PRIMARY KEY (reader_id);
 
-
---
--- Name: reservations pk_reservations; Type: CONSTRAINT; Schema: library; Owner: -
---
+--Name: reservations pk_reservations; Type: CONSTRAINT; Schema: library; Owner: 
 
 ALTER TABLE ONLY library.reservations
     ADD CONSTRAINT pk_reservations PRIMARY KEY (reservation_id);
 
-
---
--- Name: books uq_books_isbn; Type: CONSTRAINT; Schema: library; Owner: -
---
+--Name: books uq_books_isbn; Type: CONSTRAINT; Schema: library; Owner: 
 
 ALTER TABLE ONLY library.books
     ADD CONSTRAINT uq_books_isbn UNIQUE (isbn);
 
-
---
--- Name: book_copies uq_copies_inv_no; Type: CONSTRAINT; Schema: library; Owner: -
---
+--Name: book_copies uq_copies_inv_no; Type: CONSTRAINT; Schema: library; Owner: 
 
 ALTER TABLE ONLY library.book_copies
     ADD CONSTRAINT uq_copies_inv_no UNIQUE (inventory_no);
 
-
---
--- Name: fines uq_fines_loan; Type: CONSTRAINT; Schema: library; Owner: -
---
+--Name: fines uq_fines_loan; Type: CONSTRAINT; Schema: library; Owner: 
 
 ALTER TABLE ONLY library.fines
     ADD CONSTRAINT uq_fines_loan UNIQUE (loan_id);
 
-
---
--- Name: genres uq_genres_name; Type: CONSTRAINT; Schema: library; Owner: -
---
+--Name: genres uq_genres_name; Type: CONSTRAINT; Schema: library; Owner: 
 
 ALTER TABLE ONLY library.genres
     ADD CONSTRAINT uq_genres_name UNIQUE (name);
 
-
---
--- Name: loan_returns uq_loan_returns_loan; Type: CONSTRAINT; Schema: library; Owner: -
---
+--Name: loan_returns uq_loan_returns_loan; Type: CONSTRAINT; Schema: library; Owner: 
 
 ALTER TABLE ONLY library.loan_returns
     ADD CONSTRAINT uq_loan_returns_loan UNIQUE (loan_id);
 
-
---
--- Name: publishers uq_publishers_name; Type: CONSTRAINT; Schema: library; Owner: -
---
+--Name: publishers uq_publishers_name; Type: CONSTRAINT; Schema: library; Owner: 
 
 ALTER TABLE ONLY library.publishers
     ADD CONSTRAINT uq_publishers_name UNIQUE (name);
 
-
---
--- Name: readers uq_readers_card; Type: CONSTRAINT; Schema: library; Owner: -
---
+--Name: readers uq_readers_card; Type: CONSTRAINT; Schema: library; Owner: 
 
 ALTER TABLE ONLY library.readers
     ADD CONSTRAINT uq_readers_card UNIQUE (library_card_no);
 
-
---
--- Name: idx_book_authors_author; Type: INDEX; Schema: library; Owner: -
---
+--Name: idx_book_authors_author; Type: INDEX; Schema: library; Owner: 
 
 CREATE INDEX idx_book_authors_author ON library.book_authors USING btree (author_id);
 
-
---
--- Name: idx_books_genre; Type: INDEX; Schema: library; Owner: -
---
+--Name: idx_books_genre; Type: INDEX; Schema: library; Owner: 
 
 CREATE INDEX idx_books_genre ON library.books USING btree (genre_id);
 
-
---
--- Name: idx_books_publisher; Type: INDEX; Schema: library; Owner: -
---
+--Name: idx_books_publisher; Type: INDEX; Schema: library; Owner: 
 
 CREATE INDEX idx_books_publisher ON library.books USING btree (publisher_id);
 
-
---
--- Name: idx_books_title; Type: INDEX; Schema: library; Owner: -
---
+--Name: idx_books_title; Type: INDEX; Schema: library; Owner: 
 
 CREATE INDEX idx_books_title ON library.books USING btree (title);
 
-
---
--- Name: idx_books_title_fts; Type: INDEX; Schema: library; Owner: -
---
+--Name: idx_books_title_fts; Type: INDEX; Schema: library; Owner: 
 
 CREATE INDEX idx_books_title_fts ON library.books USING gin (title_tsv);
 
-
---
--- Name: idx_books_title_trgm; Type: INDEX; Schema: library; Owner: -
---
+--Name: idx_books_title_trgm; Type: INDEX; Schema: library; Owner: 
 
 CREATE INDEX idx_books_title_trgm ON library.books USING gin (title public.gin_trgm_ops);
 
-
---
--- Name: idx_copies_book; Type: INDEX; Schema: library; Owner: -
---
+--Name: idx_copies_book; Type: INDEX; Schema: library; Owner: 
 
 CREATE INDEX idx_copies_book ON library.book_copies USING btree (book_id);
 
-
---
--- Name: idx_copy_events_copy; Type: INDEX; Schema: library; Owner: -
---
+--Name: idx_copy_events_copy; Type: INDEX; Schema: library; Owner: 
 
 CREATE INDEX idx_copy_events_copy ON library.copy_events USING btree (copy_id, event_on, event_id);
 
-
---
--- Name: idx_fines_unpaid; Type: INDEX; Schema: library; Owner: -
---
+--Name: idx_fines_unpaid; Type: INDEX; Schema: library; Owner: 
 
 CREATE INDEX idx_fines_unpaid ON library.fines USING btree (created_at) WHERE (status = 'unpaid'::text);
 
-
---
--- Name: idx_loans_copy_date; Type: INDEX; Schema: library; Owner: -
---
+--Name: idx_loans_copy_date; Type: INDEX; Schema: library; Owner: 
 
 CREATE INDEX idx_loans_copy_date ON library.loans USING btree (copy_id, loaned_on DESC);
 
-
---
--- Name: idx_loans_loaned_on; Type: INDEX; Schema: library; Owner: -
---
+--Name: idx_loans_loaned_on; Type: INDEX; Schema: library; Owner: 
 
 CREATE INDEX idx_loans_loaned_on ON library.loans USING btree (loaned_on);
 
-
---
--- Name: idx_loans_reader_date; Type: INDEX; Schema: library; Owner: -
---
+--Name: idx_loans_reader_date; Type: INDEX; Schema: library; Owner: 
 
 CREATE INDEX idx_loans_reader_date ON library.loans USING btree (reader_id, loaned_on DESC);
 
-
---
--- Name: idx_mv_book_never; Type: INDEX; Schema: library; Owner: -
---
+--Name: idx_mv_book_never; Type: INDEX; Schema: library; Owner: 
 
 CREATE INDEX idx_mv_book_never ON library.mv_book_loan_stats USING btree (book_id) WHERE (loans_count = 0);
 
-
---
--- Name: idx_readers_name; Type: INDEX; Schema: library; Owner: -
---
+--Name: idx_readers_name; Type: INDEX; Schema: library; Owner: 
 
 CREATE INDEX idx_readers_name ON library.readers USING btree (lower(last_name), lower(first_name));
 
-
---
--- Name: idx_reservations_book_active; Type: INDEX; Schema: library; Owner: -
---
+--Name: idx_reservations_book_active; Type: INDEX; Schema: library; Owner: 
 
 CREATE INDEX idx_reservations_book_active ON library.reservations USING btree (book_id) WHERE (status = 'active'::text);
 
-
---
--- Name: uq_mv_book_loan_stats; Type: INDEX; Schema: library; Owner: -
---
+--Name: uq_mv_book_loan_stats; Type: INDEX; Schema: library; Owner: 
 
 CREATE UNIQUE INDEX uq_mv_book_loan_stats ON library.mv_book_loan_stats USING btree (book_id);
 
-
---
--- Name: uq_readers_email; Type: INDEX; Schema: library; Owner: -
---
+--Name: uq_readers_email; Type: INDEX; Schema: library; Owner: -
 
 CREATE UNIQUE INDEX uq_readers_email ON library.readers USING btree (lower(email)) WHERE (email IS NOT NULL);
 
-
---
--- Name: uq_reservations_active; Type: INDEX; Schema: library; Owner: -
---
+--Name: uq_reservations_active; Type: INDEX; Schema: library; Owner: 
 
 CREATE UNIQUE INDEX uq_reservations_active ON library.reservations USING btree (reader_id, book_id) WHERE (status = 'active'::text);
 
-
---
--- Name: book_copies trg_copies_ai; Type: TRIGGER; Schema: library; Owner: -
---
+--Name: book_copies trg_copies_ai; Type: TRIGGER; Schema: library; Owner: 
 
 CREATE TRIGGER trg_copies_ai AFTER INSERT ON library.book_copies FOR EACH ROW EXECUTE FUNCTION library.fn_copies_after_insert();
 
-
---
--- Name: book_copies trg_copies_status_au; Type: TRIGGER; Schema: library; Owner: -
---
+--Name: book_copies trg_copies_status_au; Type: TRIGGER; Schema: library; Owner: 
 
 CREATE TRIGGER trg_copies_status_au AFTER UPDATE OF status ON library.book_copies FOR EACH ROW WHEN ((old.status IS DISTINCT FROM new.status)) EXECUTE FUNCTION library.fn_copies_status_changed();
 
-
---
--- Name: loans trg_loans_ai; Type: TRIGGER; Schema: library; Owner: -
---
+--Name: loans trg_loans_ai; Type: TRIGGER; Schema: library; Owner: 
 
 CREATE TRIGGER trg_loans_ai AFTER INSERT ON library.loans FOR EACH ROW EXECUTE FUNCTION library.fn_loans_after_insert();
 
-
---
--- Name: loans trg_loans_bi; Type: TRIGGER; Schema: library; Owner: -
---
+--Name: loans trg_loans_bi; Type: TRIGGER; Schema: library; Owner:
 
 CREATE TRIGGER trg_loans_bi BEFORE INSERT ON library.loans FOR EACH ROW EXECUTE FUNCTION library.fn_loans_before_insert();
 
-
---
--- Name: loan_returns trg_returns_ai; Type: TRIGGER; Schema: library; Owner: -
---
+--Name: loan_returns trg_returns_ai; Type: TRIGGER; Schema: library; Owner: 
 
 CREATE TRIGGER trg_returns_ai AFTER INSERT ON library.loan_returns FOR EACH ROW EXECUTE FUNCTION library.fn_returns_after_insert();
 
-
---
--- Name: loan_returns trg_returns_bi; Type: TRIGGER; Schema: library; Owner: -
---
+--Name: loan_returns trg_returns_bi; Type: TRIGGER; Schema: library; Owner: 
 
 CREATE TRIGGER trg_returns_bi BEFORE INSERT ON library.loan_returns FOR EACH ROW EXECUTE FUNCTION library.fn_returns_before_insert();
 
-
---
--- Name: book_authors fk_book_authors_author; Type: FK CONSTRAINT; Schema: library; Owner: -
---
+--Name: book_authors fk_book_authors_author; Type: FK CONSTRAINT; Schema: library; Owner: 
 
 ALTER TABLE ONLY library.book_authors
     ADD CONSTRAINT fk_book_authors_author FOREIGN KEY (author_id) REFERENCES library.authors(author_id);
 
-
---
--- Name: book_authors fk_book_authors_book; Type: FK CONSTRAINT; Schema: library; Owner: -
---
+--Name: book_authors fk_book_authors_book; Type: FK CONSTRAINT; Schema: library; Owner: 
 
 ALTER TABLE ONLY library.book_authors
     ADD CONSTRAINT fk_book_authors_book FOREIGN KEY (book_id) REFERENCES library.books(book_id) ON DELETE CASCADE;
 
-
---
--- Name: books fk_books_genre; Type: FK CONSTRAINT; Schema: library; Owner: -
---
+--Name: books fk_books_genre; Type: FK CONSTRAINT; Schema: library; Owner: 
 
 ALTER TABLE ONLY library.books
     ADD CONSTRAINT fk_books_genre FOREIGN KEY (genre_id) REFERENCES library.genres(genre_id);
 
-
---
--- Name: books fk_books_publisher; Type: FK CONSTRAINT; Schema: library; Owner: -
---
+--Name: books fk_books_publisher; Type: FK CONSTRAINT; Schema: library; Owner: 
 
 ALTER TABLE ONLY library.books
     ADD CONSTRAINT fk_books_publisher FOREIGN KEY (publisher_id) REFERENCES library.publishers(publisher_id);
 
-
---
--- Name: book_copies fk_copies_book; Type: FK CONSTRAINT; Schema: library; Owner: -
---
+--Name: book_copies fk_copies_book; Type: FK CONSTRAINT; Schema: library; Owner: 
 
 ALTER TABLE ONLY library.book_copies
     ADD CONSTRAINT fk_copies_book FOREIGN KEY (book_id) REFERENCES library.books(book_id);
 
-
---
--- Name: copy_events fk_copy_events_copy; Type: FK CONSTRAINT; Schema: library; Owner: -
---
+--Name: copy_events fk_copy_events_copy; Type: FK CONSTRAINT; Schema: library; Owner: 
 
 ALTER TABLE ONLY library.copy_events
     ADD CONSTRAINT fk_copy_events_copy FOREIGN KEY (copy_id) REFERENCES library.book_copies(copy_id);
 
-
---
--- Name: copy_events fk_copy_events_librarian; Type: FK CONSTRAINT; Schema: library; Owner: -
---
+--Name: copy_events fk_copy_events_librarian; Type: FK CONSTRAINT; Schema: library; Owner: 
 
 ALTER TABLE ONLY library.copy_events
     ADD CONSTRAINT fk_copy_events_librarian FOREIGN KEY (librarian_id) REFERENCES library.librarians(librarian_id);
 
-
---
--- Name: copy_events fk_copy_events_loan; Type: FK CONSTRAINT; Schema: library; Owner: -
---
+--Name: copy_events fk_copy_events_loan; Type: FK CONSTRAINT; Schema: library; Owner: 
 
 ALTER TABLE ONLY library.copy_events
     ADD CONSTRAINT fk_copy_events_loan FOREIGN KEY (loan_id) REFERENCES library.loans(loan_id);
 
-
---
--- Name: fines fk_fines_loan; Type: FK CONSTRAINT; Schema: library; Owner: -
---
+--Name: fines fk_fines_loan; Type: FK CONSTRAINT; Schema: library; Owner: 
 
 ALTER TABLE ONLY library.fines
     ADD CONSTRAINT fk_fines_loan FOREIGN KEY (loan_id) REFERENCES library.loans(loan_id);
 
-
---
--- Name: fines fk_fines_tariff; Type: FK CONSTRAINT; Schema: library; Owner: -
---
+--Name: fines fk_fines_tariff; Type: FK CONSTRAINT; Schema: library; Owner: 
 
 ALTER TABLE ONLY library.fines
     ADD CONSTRAINT fk_fines_tariff FOREIGN KEY (tariff_id) REFERENCES library.fine_tariffs(tariff_id);
 
-
---
--- Name: loan_returns fk_loan_returns_librarian; Type: FK CONSTRAINT; Schema: library; Owner: -
---
+--Name: loan_returns fk_loan_returns_librarian; Type: FK CONSTRAINT; Schema: library; Owner: 
 
 ALTER TABLE ONLY library.loan_returns
     ADD CONSTRAINT fk_loan_returns_librarian FOREIGN KEY (librarian_id) REFERENCES library.librarians(librarian_id);
 
-
---
--- Name: loan_returns fk_loan_returns_loan; Type: FK CONSTRAINT; Schema: library; Owner: -
---
+--Name: loan_returns fk_loan_returns_loan; Type: FK CONSTRAINT; Schema: library; Owner: 
 
 ALTER TABLE ONLY library.loan_returns
     ADD CONSTRAINT fk_loan_returns_loan FOREIGN KEY (loan_id) REFERENCES library.loans(loan_id);
 
-
---
--- Name: loans fk_loans_copy; Type: FK CONSTRAINT; Schema: library; Owner: -
---
+--Name: loans fk_loans_copy; Type: FK CONSTRAINT; Schema: library; Owner: 
 
 ALTER TABLE ONLY library.loans
     ADD CONSTRAINT fk_loans_copy FOREIGN KEY (copy_id) REFERENCES library.book_copies(copy_id);
 
-
---
--- Name: loans fk_loans_librarian; Type: FK CONSTRAINT; Schema: library; Owner: -
---
+--Name: loans fk_loans_librarian; Type: FK CONSTRAINT; Schema: library; Owner: 
 
 ALTER TABLE ONLY library.loans
     ADD CONSTRAINT fk_loans_librarian FOREIGN KEY (librarian_id) REFERENCES library.librarians(librarian_id);
 
-
---
--- Name: loans fk_loans_reader; Type: FK CONSTRAINT; Schema: library; Owner: -
---
+--Name: loans fk_loans_reader; Type: FK CONSTRAINT; Schema: library; Owner: 
 
 ALTER TABLE ONLY library.loans
     ADD CONSTRAINT fk_loans_reader FOREIGN KEY (reader_id) REFERENCES library.readers(reader_id);
 
-
---
--- Name: reservations fk_reservations_book; Type: FK CONSTRAINT; Schema: library; Owner: -
---
+--Name: reservations fk_reservations_book; Type: FK CONSTRAINT; Schema: library; Owner: 
 
 ALTER TABLE ONLY library.reservations
     ADD CONSTRAINT fk_reservations_book FOREIGN KEY (book_id) REFERENCES library.books(book_id);
 
-
---
--- Name: reservations fk_reservations_reader; Type: FK CONSTRAINT; Schema: library; Owner: -
---
+--Name: reservations fk_reservations_reader; Type: FK CONSTRAINT; Schema: library; Owner: 
 
 ALTER TABLE ONLY library.reservations
     ADD CONSTRAINT fk_reservations_reader FOREIGN KEY (reader_id) REFERENCES library.readers(reader_id);
 
-
---
 -- PostgreSQL database dump complete
---
-
-
