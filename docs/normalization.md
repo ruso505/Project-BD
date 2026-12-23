@@ -133,4 +133,4 @@ nf3_loan(book_title FK, reader_name FK, issue_date, return_date)
 | — | `book_copies` | **новое:** у книги несколько физических экземпляров |
 | — | `fines`, `fine_tariffs`, `reservations`, `librarians`, `copy_events` | **новое:** по ТЗ заказчика |
 
-Итого 14 таблиц; ER-диаграмма — [`erd.puml`](erd.puml) и [`erd.png`](erd.png).
+Итого 14 таблиц; ER-диаграмма — [`erd.puml`](erd.puml), [`erd.png`](erd.png) и [`erd.svg`](erd.svg).
