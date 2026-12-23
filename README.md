@@ -109,4 +109,4 @@ psql -d library_db -f variant2_zadanie4.sql
 ## Ограничения и что не сделано
 
 - Тестировалось на PostgreSQL 16.15; MySQL-версии нет (по заданию достаточно одной СУБД).
-- Связка «пользователь БД ↔ запись в `librarians`» не реализована (см. A-17 в [`docs/assumptions.md`](docs/assumptions.md)).
+- Связь между пользователем БД и записью в `librarians` не реализована (см. A-17 в [`docs/assumptions.md`](docs/assumptions.md)).
