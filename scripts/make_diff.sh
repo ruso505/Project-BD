@@ -12,7 +12,7 @@ for d in "$B" "$A"; do
     psql -X -q -v ON_ERROR_STOP=1 -d "$d" -f variant2_zadanie2.sql >/dev/null
     psql -X -q -v ON_ERROR_STOP=1 -d "$d" -f variant2_zadanie3.sql >/dev/null
 done
-psql -X -q -v ON_ERROR_STOP=1 -d "$A" -f variant2_zadanie4.sql >/dev/null
+psql -X -q -v ON_ERROR_STOP=1 -d "$A" -c "SET plpgsql.check_asserts = on;" -f variant2_zadanie4.sql >/dev/null
 
 # Свежие pg_dump (16.10+/17) пишут в начало и конец дампа случайные строки \restrict / \unrestrict.
 # Вырезаем их, иначе diff каждый раз показывает шум.
