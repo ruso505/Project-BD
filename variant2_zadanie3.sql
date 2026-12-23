@@ -276,6 +276,14 @@ GRANT INSERT ON loans, loan_returns, reservations TO lib_librarian;
 GRANT UPDATE (status)           ON reservations TO lib_librarian;   --снять / выполнить бронь
 GRANT UPDATE (status, paid_at)  ON fines        TO lib_librarian;   --принять оплату штрафа (колоночное право)
 
+--Только USAGE (nextval/currval) на последовательности тех таблиц, куда есть INSERT.
+--Без этого INSERT в таблицы с GENERATED ALWAYS AS IDENTITY упадёт.
+GRANT USAGE ON SEQUENCE
+    loans_loan_id_seq,
+    loan_returns_return_id_seq,
+    reservations_reservation_id_seq
+TO lib_librarian;
+
 GRANT EXECUTE ON FUNCTION report_top_authors(date, date, integer) TO lib_librarian;
 
 --Контрольный вывод: какие права есть у роли на таблицу readers и на view (ожидаем: false / true)
