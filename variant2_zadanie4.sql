@@ -139,6 +139,7 @@ WHERE NOT EXISTS (
 );
 
 --Эталонные результаты «до» — для сверки после миграции
+DROP TABLE IF EXISTS pg_temp.before_search, pg_temp.before_never;
 CREATE TEMP TABLE before_search AS
     SELECT book_id FROM books WHERE title ILIKE '%лунного маяка%';
 CREATE TEMP TABLE before_never AS
