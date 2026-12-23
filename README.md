@@ -96,13 +96,6 @@ psql -d library_db -f variant2_zadanie4.sql
 - Демо (`variant2_zadanie3_demo.sql`) запускается один раз на свежей схеме.
 - Полный прогон занимает ~25 секунд.
 
-Diff схемы для п. 4 и ERD-картинка пересоздаются так:
-
-```bash
-scripts/make_diff.sh                              # -> docs/zadanie4_schema_diff.patch
-python3 scripts/gen_erd_graphviz.py library_db docs/erd   # нужен Graphviz (dot)
-```
-
 ### Если поиск не ускорился (кириллица и локаль)
 
 `pg_trgm` строит триграммы только для символов, которые локаль БД считает буквами. Проверка: `SELECT show_trgm('маяк');` — должен вернуть непустой массив. Если пусто (БД создана с локалью `C`), пересоздайте БД с UTF-8-локалью, например `CREATE DATABASE library_db ENCODING 'UTF8' LC_COLLATE 'ru_RU.UTF-8' LC_CTYPE 'ru_RU.UTF-8' TEMPLATE template0;` (имя локали зависит от ОС; на Linux подойдёт и `C.UTF-8`). Скрипт задания 4 сам проверяет это и останавливается с понятным сообщением.
