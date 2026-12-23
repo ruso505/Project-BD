@@ -4,6 +4,7 @@
 DROP SCHEMA IF EXISTS norm_demo CASCADE;
 CREATE SCHEMA norm_demo;
 SET search_path TO norm_demo;
+SET plpgsql.check_asserts = on;
 
 --Шаг 1. Исходная «плоская» таблица из Excel (как есть, 0НФ)
 
