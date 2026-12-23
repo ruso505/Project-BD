@@ -90,11 +90,11 @@ psql -d library_db -f variant2_zadanie4.sql
 4. `variant2_zadanie3_demo.sql` — тестовые данные и проверки `ASSERT`
 5. `variant2_zadanie4.sql` — нагрузка, миграция, замеры (~20 с)
 
-> **Примечания:**
-> - Проверки `ASSERT` в PostgreSQL включены по умолчанию (`plpgsql.check_asserts = on`); в `scripts/run_all.sh` этот параметр передаётся явно.
-> - Файлы 2–4 пересоздают схему `library` (`DROP SCHEMA … CASCADE`), поэтому для повторного прогона достаточно запустить их заново с `variant2_zadanie2.sql`.
-> - Демо (`variant2_zadanie3_demo.sql`) запускается один раз на свежей схеме.
-> - Полный прогон занимает ~25 секунд.
+**Примечания:**
+- Проверки `ASSERT` в PostgreSQL включены по умолчанию (`plpgsql.check_asserts = on`); в `scripts/run_all.sh` этот параметр передаётся явно.
+- Файлы 2–4 пересоздают схему `library` (`DROP SCHEMA … CASCADE`), поэтому для повторного прогона достаточно запустить их заново с `variant2_zadanie2.sql`.
+- Демо (`variant2_zadanie3_demo.sql`) запускается один раз на свежей схеме.
+- Полный прогон занимает ~25 секунд.
 
 Diff схемы для п. 4 и ERD-картинка пересоздаются так:
 
